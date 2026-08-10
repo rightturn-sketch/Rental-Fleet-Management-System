@@ -1,0 +1,986 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>租車簽認單程式</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@600;700;900&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root{
+    --paper:#fbf9f3;
+    --card:#fffdf8;
+    --ink:#181818;
+    --muted:#6b6b66;
+    --red:#c8391f;
+    --blue-tint:#eef1fa;
+    --line:2px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(1200px 600px at 20% 0%, rgba(200,210,245,.35), transparent 55%),
+      radial-gradient(1000px 500px at 80% 100%, rgba(240,235,215,.5), transparent 55%),
+      var(--paper);
+    color:var(--ink);
+    font-family:"Noto Sans TC", "Microsoft JhengHei", Arial, sans-serif;
+    min-height:100vh;
+  }
+  .font-title{ font-family:"Noto Serif TC", "Noto Sans TC", serif; }
+  .ink-border{ box-shadow:0 0 0 var(--line) var(--ink); }
+  .ink-border-thick{ box-shadow:0 0 0 3px var(--ink); }
+  .red-tag{
+    display:inline-flex; align-items:center; gap:6px;
+    border-radius:6px; padding:3px 8px; font-size:11px; font-weight:700;
+    background:var(--red); color:#fff;
+  }
+
+  header{
+    position:sticky; top:0; z-index:20;
+    background:rgba(251,249,243,.95); backdrop-filter:blur(6px);
+    border-bottom:3px solid var(--ink);
+  }
+  .header-inner{
+    max-width:1400px; margin:0 auto; padding:14px 20px;
+    display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px;
+  }
+  .brand{ display:flex; align-items:center; gap:14px; flex-wrap:wrap; }
+  .brand-box{ background:var(--card); box-shadow:0 0 0 3px var(--ink); padding:8px 12px; }
+  .brand-box h1{ font-size:22px; margin:4px 0 0; line-height:1.2; }
+  .brand-sub{ font-size:13px; color:var(--muted); max-width:420px; }
+  .toolbar{ display:flex; flex-wrap:wrap; gap:8px; }
+  button.btn{
+    font-family:inherit; font-size:13px; font-weight:600; cursor:pointer;
+    background:var(--card); color:var(--ink); box-shadow:0 0 0 2px var(--ink);
+    border:none; border-radius:8px; padding:9px 14px; transition:transform .05s ease;
+  }
+  button.btn:hover{ background:#f2efe6; }
+  button.btn:active{ transform:translateY(1px); }
+  button.btn.primary{ background:var(--ink); color:#fff; box-shadow:0 0 0 3px var(--ink); }
+  button.btn.primary:hover{ background:#000; }
+
+  main{ max-width:1400px; margin:0 auto; padding:22px 20px 60px; }
+  .layout{ display:grid; grid-template-columns:1fr; gap:22px; align-items:start; }
+  @media (min-width:1100px){ .layout{ grid-template-columns: 5fr 7fr; } }
+
+  .card{ background:var(--card); box-shadow:0 0 0 3px var(--ink); border-radius:10px; padding:18px; margin-bottom:16px; }
+  .card h2{ font-size:19px; margin:0 0 4px; }
+  .card .hint{ font-size:12.5px; color:var(--muted); margin:0 0 14px; }
+
+  .grid2{ display:grid; grid-template-columns:1fr; gap:14px; }
+  @media (min-width:560px){ .grid2{ grid-template-columns:1fr 1fr; } }
+  .grid3{ display:grid; grid-template-columns:1fr; gap:14px; }
+  @media (min-width:700px){ .grid3{ grid-template-columns:1fr 1fr 1fr; } }
+
+  .field label{ display:block; font-weight:600; font-size:13px; margin-bottom:6px; }
+  .field input[type=text], .field input[type=tel], .field input[type=datetime-local], .field textarea, .field select{
+    width:100%; font-family:inherit; font-size:14px; padding:9px 10px;
+    background:#fff; box-shadow:0 0 0 2px var(--ink); border:none; border-radius:6px;
+  }
+  .field textarea{ resize:vertical; min-height:80px; }
+  .field input:focus, .field textarea:focus{ outline:2px solid var(--red); outline-offset:1px; }
+
+  .radiorow{ display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:8px; }
+  .radiopill{
+    display:flex; align-items:center; gap:8px; cursor:pointer;
+    background:#fff; box-shadow:0 0 0 2px var(--ink); border-radius:6px; padding:9px 10px;
+    font-weight:600; font-size:13.5px;
+  }
+  .radiopill input{ accent-color:var(--ink); width:16px; height:16px; }
+  .radiopill.active{ background:var(--blue-tint); }
+
+  .section-sub{ margin-top:18px; }
+
+  /* Signature */
+  .sig-wrap{ position:relative; background:#fff; box-shadow:0 0 0 2px var(--ink); border-radius:8px; overflow:hidden; }
+  canvas#sigCanvas{ display:block; touch-action:none; width:100%; }
+  .sig-placeholder{
+    position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+    pointer-events:none; font-size:13px; color:var(--muted);
+  }
+  .sig-placeholder span{ background:rgba(255,255,255,.85); padding:4px 10px; border-radius:6px; }
+  .sig-footer{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:8px; }
+  .sig-footer .note{ font-size:11.5px; color:var(--muted); }
+
+  /* Preview document */
+  .preview-outer{ position:sticky; top:96px; }
+  .sheet{
+    border:3px solid var(--ink); background:#fff; color:#000; padding:22px;
+    min-height:920px; border-radius:2px;
+  }
+  .sheet-head{ display:flex; align-items:flex-start; justify-content:space-between; gap:16px; border-bottom:3px solid #000; padding-bottom:12px; }
+  .sheet-title{ font-size:28px; font-weight:900; letter-spacing:.02em; }
+  .sheet-sub{ font-size:12px; margin-top:4px; }
+  .sheet-meta{ text-align:right; font-size:12px; line-height:1.7; min-width:170px; }
+  .sec-title{ font-family:"Noto Serif TC", serif; font-weight:700; font-size:16px; border-top:2px solid #000; border-bottom:2px solid #000; padding:5px 0; margin:14px 0; }
+  .docgrid{ display:grid; grid-template-columns:1fr; gap:6px 20px; margin-bottom:6px; }
+  @media (min-width:560px){ .docgrid.two{ grid-template-columns:1fr 1fr; } }
+  .docline{ display:grid; grid-template-columns:92px 1fr; gap:8px; align-items:end; }
+  .docline.wide{ grid-column:1 / -1; }
+  .docline .lbl{ font-weight:600; font-size:12px; }
+  .docline .val{ min-height:20px; border-bottom:1px solid rgba(0,0,0,.7); font-size:12px; white-space:pre-wrap; word-break:break-word; padding-bottom:1px; }
+  .checkline{ font-size:13px; margin-bottom:8px; }
+  .checkmark{ display:inline-flex; align-items:center; gap:6px; margin-right:16px; }
+  .checkbox{ display:inline-flex; align-items:center; justify-content:center; width:16px; height:16px; border:1px solid #000; font-size:11px; line-height:1; }
+  .sig-box{ margin-top:26px; }
+  .sig-box .lbl{ font-weight:600; font-size:13px; margin-bottom:8px; }
+  .sig-line{ border-bottom:2px solid #000; height:108px; display:flex; align-items:flex-end; justify-content:center; background:#fff; }
+  .sig-line img{ max-height:100px; max-width:100%; object-fit:contain; }
+  .sig-line .empty{ font-size:12px; color:rgba(0,0,0,.45); margin-bottom:10px; }
+  .createdat{ margin-top:18px; font-size:12px; color:rgba(0,0,0,.8); }
+
+  /* Toast */
+  #toast-host{ position:fixed; left:50%; bottom:22px; transform:translateX(-50%); z-index:100; display:flex; flex-direction:column; gap:8px; align-items:center; }
+  .toast{
+    background:var(--ink); color:#fff; font-size:13px; padding:10px 16px; border-radius:8px;
+    box-shadow:0 6px 18px rgba(0,0,0,.25); opacity:0; transform:translateY(8px); transition:all .18s ease;
+  }
+  .toast.show{ opacity:1; transform:translateY(0); }
+  .toast.error{ background:var(--red); }
+
+  @media print{
+    header, .no-print{ display:none !important; }
+    body{ background:#fff !important; }
+    main{ padding:0; max-width:none; }
+    .layout{ display:block; }
+    .preview-outer{ position:static; }
+    .sheet{ border:3px solid #000; box-shadow:none; }
+    .card.print-card{ box-shadow:none; padding:0; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="brand">
+      <div class="brand-box">
+        <span class="red-tag">已取消印章欄位</span>
+        <h1 class="font-title">租車簽認單程式</h1>
+      </div>
+      <p class="brand-sub">左側填資料，右側即時產生簽認單；可列印或另存 PDF／PNG。</p>
+    </div>
+    <div class="toolbar">
+      <button class="btn" id="btnExportJson">匯出資料</button>
+      <button class="btn" id="btnClear">清空</button>
+      <button class="btn" id="btnDownloadHtml">下載 HTML</button>
+      <button class="btn" id="btnDownloadPng">下載圖片 PNG</button>
+      <button class="btn primary" id="btnDownloadPdf">下載 PDF</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="layout">
+    <!-- FORM -->
+    <section class="no-print">
+
+      <div class="card">
+        <h2 class="font-title">基本資料</h2>
+        <p class="hint">資料會自動儲存，重新整理後仍會保留。</p>
+        <div class="grid2">
+          <div class="field"><label>單號</label><input type="text" id="f_docNo" placeholder="A-20260711-001"></div>
+          <div class="field"><label>公司/車行名稱</label><input type="text" id="f_companyName" placeholder="XX租車"></div>
+          <div class="field"><label>開立時間</label><input type="datetime-local" id="f_createdAt"></div>
+          <div class="field"><label>客戶姓名</label><input type="text" id="f_customerName" placeholder="客戶姓名"></div>
+          <div class="field"><label>客戶公司/抬頭</label><input type="text" id="f_customerCompany" placeholder="選填"></div>
+          <div class="field"><label>客戶電話</label><input type="text" id="f_customerPhone" placeholder="09xx-xxx-xxx"></div>
+          <div class="field"><label>證件號碼</label><input type="text" id="f_customerId" placeholder="身分證/護照，選填"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="font-title">服務與付款</h2>
+        <div>
+          <label style="font-weight:600;font-size:13px;">服務選項</label>
+          <div class="radiorow" id="serviceRow">
+            <label class="radiopill"><input type="radio" name="serviceType" value="接機"><span>接機</span></label>
+            <label class="radiopill"><input type="radio" name="serviceType" value="送機"><span>送機</span></label>
+            <label class="radiopill"><input type="radio" name="serviceType" value="包車"><span>包車</span></label>
+          </div>
+        </div>
+        <div style="margin-top:16px;">
+          <label style="font-weight:600;font-size:13px;">付款方式</label>
+          <div class="radiorow" id="payRow">
+            <label class="radiopill"><input type="radio" name="payMethod" value="簽單"><span>簽單</span></label>
+            <label class="radiopill"><input type="radio" name="payMethod" value="現金"><span>現金</span></label>
+            <label class="radiopill"><input type="radio" name="payMethod" value="信用卡"><span>信用卡</span></label>
+          </div>
+        </div>
+        <div class="grid3" style="margin-top:16px;">
+          <div class="field"><label>金額</label><input type="text" id="f_amount" placeholder="NT$"></div>
+          <div class="field"><label>訂金/預付</label><input type="text" id="f_deposit" placeholder="選填"></div>
+          <div class="field" id="cardLast4Wrap" style="display:none;"><label>卡號末四碼</label><input type="text" id="f_cardLast4" placeholder="選填" maxlength="4"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="font-title">用車內容</h2>
+        <div class="grid2">
+          <div class="field"><label>用車日期/時間</label><input type="datetime-local" id="f_tripDateTime"></div>
+          <div class="field"><label>上車地點</label><input type="text" id="f_pickupLocation" placeholder="機場/飯店/地址"></div>
+          <div class="field"><label>下車地點</label><input type="text" id="f_dropoffLocation" placeholder="目的地"></div>
+        </div>
+
+        <div class="section-sub" id="airportBlock" style="display:none;">
+          <div class="red-tag" id="airportTag" style="margin-bottom:10px;">航班資訊</div>
+          <div class="grid2">
+            <div class="field"><label>航班號</label><input type="text" id="f_flightNo" placeholder="CI123"></div>
+            <div class="field"><label>航廈</label><input type="text" id="f_terminal" placeholder="T1 / T2"></div>
+            <div class="field"><label id="airportTimeLabel">抵達時間</label><input type="datetime-local" id="f_airportTime"></div>
+          </div>
+        </div>
+
+        <div class="section-sub" id="charterBlock" style="display:none;">
+          <div class="red-tag" style="margin-bottom:10px;">包車資訊</div>
+          <div class="field" style="margin-bottom:14px;"><label>包車時數</label><input type="text" id="f_charterHours" placeholder="例如：8 小時"></div>
+          <div class="field"><label>行程/路線</label><textarea id="f_itinerary" placeholder="例如：台北 → 九份 → 十分 → 台北"></textarea></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2 class="font-title">車輛與簽名</h2>
+        <div class="grid2" style="margin-bottom:18px;">
+          <div class="field"><label>司機姓名</label><input type="text" id="f_driverName" placeholder="選填"></div>
+          <div class="field"><label>司機電話</label><input type="text" id="f_driverPhone" placeholder="選填"></div>
+          <div class="field"><label>車型</label><input type="text" id="f_carModel" placeholder="選填"></div>
+          <div class="field"><label>車牌</label><input type="text" id="f_plateNo" placeholder="選填"></div>
+        </div>
+
+        <div class="sig-wrap">
+          <canvas id="sigCanvas" height="140"></canvas>
+          <div class="sig-placeholder" id="sigPlaceholder"><span>請在此簽名</span></div>
+        </div>
+        <div class="sig-footer">
+          <div class="note">簽名會印在簽認單上（不含印章區塊）。</div>
+          <button class="btn" id="btnClearSig">清除簽名</button>
+        </div>
+
+        <div class="field" style="margin-top:16px;">
+          <label>備註</label>
+          <textarea id="f_notes" placeholder="其他約定事項"></textarea>
+        </div>
+      </div>
+    </section>
+
+    <!-- PREVIEW -->
+    <section class="preview-outer">
+      <div class="card print-card">
+        <div class="sheet" id="printSheet">
+          <div class="sheet-head">
+            <div>
+              <div class="sheet-title font-title">租車簽認單</div>
+              <div class="sheet-sub">Rental / Chauffeur Service Confirmation</div>
+            </div>
+            <div class="sheet-meta">
+              <div>單號：<span id="p_docNo">__________</span></div>
+              <div>公司：<span id="p_companyName">__________</span></div>
+            </div>
+          </div>
+
+          <div class="sec-title">一、承租人 / 委託人資料</div>
+          <div class="docgrid two">
+            <div class="docline"><div class="lbl">姓名</div><div class="val" id="p_customerName">&nbsp;</div></div>
+            <div class="docline"><div class="lbl">公司/抬頭</div><div class="val" id="p_customerCompany">&nbsp;</div></div>
+            <div class="docline"><div class="lbl">電話</div><div class="val" id="p_customerPhone">&nbsp;</div></div>
+            <div class="docline"><div class="lbl">證件號碼</div><div class="val" id="p_customerId">&nbsp;</div></div>
+          </div>
+
+          <div class="sec-title">二、服務內容</div>
+          <div class="checkline">
+            服務選項：
+            <span class="checkmark"><span class="checkbox" id="ck_接機"></span>接機</span>
+            <span class="checkmark"><span class="checkbox" id="ck_送機"></span>送機</span>
+            <span class="checkmark"><span class="checkbox" id="ck_包車"></span>包車</span>
+          </div>
+          <div class="docgrid two">
+            <div class="docline"><div class="lbl">用車時間</div><div class="val" id="p_tripDateTime">&nbsp;</div></div>
+            <div class="docline"><div class="lbl">上車地點</div><div class="val" id="p_pickupLocation">&nbsp;</div></div>
+            <div class="docline"><div class="lbl">下車地點</div><div class="val" id="p_dropoffLocation">&nbsp;</div></div>
+            <div class="docline"><div class="lbl">車型</div><div class="val" id="p_carModel">&nbsp;</div></div>
+            <div class="docline"><div class="lbl">車牌</div><div class="val" id="p_plateNo">&nbsp;</div></div>
+            <div class="docline"><div class="lbl">司機</div><div class="val" id="p_driverName">&nbsp;</div></div>
+            <div class="docline"><div class="lbl">司機電話</div><div class="val" id="p_driverPhone">&nbsp;</div></div>
+          </div>
+
+          <div id="p_airportSection" style="display:none;">
+            <div class="sec-title"><span id="p_airportSecNo">三</span>、航班資訊（<span id="p_airportKind"></span>）</div>
+            <div class="docgrid two">
+              <div class="docline"><div class="lbl">航班號</div><div class="val" id="p_flightNo">&nbsp;</div></div>
+              <div class="docline"><div class="lbl">航廈</div><div class="val" id="p_terminal">&nbsp;</div></div>
+              <div class="docline"><div class="lbl" id="p_airportTimeLabel">抵達時間</div><div class="val" id="p_airportTime">&nbsp;</div></div>
+            </div>
+          </div>
+
+          <div id="p_charterSection" style="display:none;">
+            <div class="sec-title"><span id="p_charterSecNo">三</span>、包車資訊</div>
+            <div class="docgrid two">
+              <div class="docline"><div class="lbl">包車時數</div><div class="val" id="p_charterHours">&nbsp;</div></div>
+              <div class="docline wide"><div class="lbl">行程/路線</div><div class="val" id="p_itinerary">&nbsp;</div></div>
+            </div>
+          </div>
+
+          <div class="sec-title"><span id="p_paySecNo">三</span>、金額與付款</div>
+          <div class="checkline">
+            付款方式：
+            <span class="checkmark"><span class="checkbox" id="ck_簽單"></span>簽單</span>
+            <span class="checkmark"><span class="checkbox" id="ck_現金"></span>現金</span>
+            <span class="checkmark"><span class="checkbox" id="ck_信用卡"></span>信用卡<span id="p_cardLast4Note"></span></span>
+          </div>
+          <div class="docgrid two">
+            <div class="docline"><div class="lbl">金額</div><div class="val" id="p_amount">&nbsp;</div></div>
+            <div class="docline"><div class="lbl">訂金/預付</div><div class="val" id="p_deposit">&nbsp;</div></div>
+          </div>
+
+          <div class="sec-title"><span id="p_notesSecNo">四</span>、備註</div>
+          <div class="docgrid">
+            <div class="docline wide"><div class="lbl">備註</div><div class="val" id="p_notes">&nbsp;</div></div>
+          </div>
+
+          <div class="sig-box">
+            <div class="lbl">客戶簽名</div>
+            <div class="sig-line" id="p_sigLine"><span class="empty">尚未簽名</span></div>
+          </div>
+
+          <div class="createdat">開立時間：<span id="p_createdAt">__________</span></div>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<div id="toast-host"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  var STORAGE_KEY = "car-rental-signoff:v1";
+
+  function pad(n){ return String(n).padStart(2,"0"); }
+  function nowLocalInputValue(){
+    var d = new Date();
+    return d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate())+"T"+pad(d.getHours())+":"+pad(d.getMinutes());
+  }
+  function displayDateTime(v){ return v ? v.replace("T"," ") : ""; }
+
+  var DEFAULT_DATA = {
+    docNo:"", companyName:"", createdAt: nowLocalInputValue(),
+    customerName:"", customerCompany:"", customerPhone:"", customerId:"",
+    driverName:"", driverPhone:"", carModel:"", plateNo:"",
+    serviceType:"接機", tripDateTime:"", pickupLocation:"", dropoffLocation:"",
+    flightNo:"", terminal:"", airportTime:"",
+    charterHours:"", itinerary:"",
+    amount:"", deposit:"", payMethod:"現金", cardLast4:"",
+    notes:"", signatureDataUrl:""
+  };
+
+  var data = Object.assign({}, DEFAULT_DATA);
+
+  // ---------- Toast ----------
+  var toastHost = document.getElementById("toast-host");
+  function toast(msg, kind){
+    var el = document.createElement("div");
+    el.className = "toast" + (kind === "error" ? " error" : "");
+    el.textContent = msg;
+    toastHost.appendChild(el);
+    requestAnimationFrame(function(){ el.classList.add("show"); });
+    setTimeout(function(){
+      el.classList.remove("show");
+      setTimeout(function(){ el.remove(); }, 200);
+    }, 2200);
+    return el;
+  }
+
+  // ---------- Persistence (window.storage, no localStorage) ----------
+  var saveTimer = null;
+  function scheduleSave(){
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(function(){
+      try{
+        if (window.storage && window.storage.set){
+          window.storage.set(STORAGE_KEY, JSON.stringify(data), false).catch(function(){});
+        }
+      }catch(e){}
+    }, 300);
+  }
+  function loadSaved(){
+    try{
+      if (window.storage && window.storage.get){
+        window.storage.get(STORAGE_KEY, false).then(function(res){
+          if (res && res.value){
+            try{
+              var parsed = JSON.parse(res.value);
+              data = Object.assign({}, DEFAULT_DATA, parsed);
+              applyDataToForm();
+              renderPreview();
+              if (data.signatureDataUrl) loadSignatureIntoCanvas(data.signatureDataUrl);
+            }catch(e){}
+          }
+        }).catch(function(){});
+      }
+    }catch(e){}
+  }
+
+  // ---------- Form <-> data binding ----------
+  var textFieldIds = [
+    "docNo","companyName","createdAt","customerName","customerCompany","customerPhone","customerId",
+    "tripDateTime","pickupLocation","dropoffLocation","flightNo","terminal","airportTime",
+    "charterHours","itinerary","amount","deposit","cardLast4","notes",
+    "driverName","driverPhone","carModel","plateNo"
+  ];
+
+  function applyDataToForm(){
+    textFieldIds.forEach(function(key){
+      var el = document.getElementById("f_"+key);
+      if (el) el.value = data[key] || "";
+    });
+    document.querySelectorAll('input[name="serviceType"]').forEach(function(r){
+      r.checked = (r.value === data.serviceType);
+      r.closest(".radiopill").classList.toggle("active", r.checked);
+    });
+    document.querySelectorAll('input[name="payMethod"]').forEach(function(r){
+      r.checked = (r.value === data.payMethod);
+      r.closest(".radiopill").classList.toggle("active", r.checked);
+    });
+    updateConditionalBlocks();
+  }
+
+  function updateConditionalBlocks(){
+    var isAirport = data.serviceType === "接機" || data.serviceType === "送機";
+    var isCharter = data.serviceType === "包車";
+    document.getElementById("airportBlock").style.display = isAirport ? "block" : "none";
+    document.getElementById("charterBlock").style.display = isCharter ? "block" : "none";
+    document.getElementById("airportTag").textContent = data.serviceType + "航班資訊";
+    document.getElementById("airportTimeLabel").textContent = data.serviceType === "接機" ? "抵達時間" : "起飛時間";
+    document.getElementById("cardLast4Wrap").style.display = data.payMethod === "信用卡" ? "block" : "none";
+  }
+
+  textFieldIds.forEach(function(key){
+    var el = document.getElementById("f_"+key);
+    if (!el) return;
+    el.addEventListener("input", function(){
+      var v = el.value;
+      if (key === "cardLast4") v = v.replace(/\D/g,"").slice(0,4);
+      data[key] = v;
+      renderPreview();
+      scheduleSave();
+    });
+  });
+
+  document.querySelectorAll('input[name="serviceType"]').forEach(function(r){
+    r.addEventListener("change", function(){
+      data.serviceType = r.value;
+      document.querySelectorAll('input[name="serviceType"]').forEach(function(x){
+        x.closest(".radiopill").classList.toggle("active", x.checked);
+      });
+      updateConditionalBlocks();
+      renderPreview();
+      scheduleSave();
+    });
+  });
+  document.querySelectorAll('input[name="payMethod"]').forEach(function(r){
+    r.addEventListener("change", function(){
+      data.payMethod = r.value;
+      document.querySelectorAll('input[name="payMethod"]').forEach(function(x){
+        x.closest(".radiopill").classList.toggle("active", x.checked);
+      });
+      updateConditionalBlocks();
+      renderPreview();
+      scheduleSave();
+    });
+  });
+
+  // ---------- Preview render ----------
+  function setText(id, value){
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = value && value.length ? value : "\u00A0";
+  }
+  function setCheck(id, checked){
+    var el = document.getElementById(id);
+    if (el) el.textContent = checked ? "✓" : "";
+  }
+
+  function renderPreview(){
+    setText("p_docNo", data.docNo || "__________");
+    setText("p_companyName", data.companyName || "__________");
+    setText("p_customerName", data.customerName);
+    setText("p_customerCompany", data.customerCompany);
+    setText("p_customerPhone", data.customerPhone);
+    setText("p_customerId", data.customerId);
+
+    setCheck("ck_接機", data.serviceType === "接機");
+    setCheck("ck_送機", data.serviceType === "送機");
+    setCheck("ck_包車", data.serviceType === "包車");
+
+    setText("p_tripDateTime", displayDateTime(data.tripDateTime));
+    setText("p_pickupLocation", data.pickupLocation);
+    setText("p_dropoffLocation", data.dropoffLocation);
+    setText("p_carModel", data.carModel);
+    setText("p_plateNo", data.plateNo);
+    setText("p_driverName", data.driverName);
+    setText("p_driverPhone", data.driverPhone);
+
+    var isAirport = data.serviceType === "接機" || data.serviceType === "送機";
+    var isCharter = data.serviceType === "包車";
+    document.getElementById("p_airportSection").style.display = isAirport ? "block" : "none";
+    document.getElementById("p_charterSection").style.display = isCharter ? "block" : "none";
+
+    if (isAirport){
+      document.getElementById("p_airportKind").textContent = data.serviceType;
+      setText("p_flightNo", data.flightNo);
+      setText("p_terminal", data.terminal);
+      document.getElementById("p_airportTimeLabel").textContent = data.serviceType === "接機" ? "抵達時間" : "起飛時間";
+      setText("p_airportTime", displayDateTime(data.airportTime));
+    }
+    if (isCharter){
+      setText("p_charterHours", data.charterHours);
+      setText("p_itinerary", data.itinerary);
+    }
+
+    var secNo = (isAirport || isCharter) ? "四" : "三";
+    var secNo2 = (isAirport || isCharter) ? "五" : "四";
+    document.getElementById("p_airportSecNo").textContent = "三";
+    document.getElementById("p_charterSecNo").textContent = "三";
+    document.getElementById("p_paySecNo").textContent = secNo;
+    document.getElementById("p_notesSecNo").textContent = secNo2;
+
+    setCheck("ck_簽單", data.payMethod === "簽單");
+    setCheck("ck_現金", data.payMethod === "現金");
+    setCheck("ck_信用卡", data.payMethod === "信用卡");
+    document.getElementById("p_cardLast4Note").textContent = (data.payMethod === "信用卡" && data.cardLast4) ? "（末四碼：" + data.cardLast4 + "）" : "";
+
+    setText("p_amount", data.amount);
+    setText("p_deposit", data.deposit);
+    setText("p_notes", data.notes);
+
+    var sigLine = document.getElementById("p_sigLine");
+    if (data.signatureDataUrl){
+      sigLine.innerHTML = '<img src="'+data.signatureDataUrl+'" alt="客戶簽名">';
+    } else {
+      sigLine.innerHTML = '<span class="empty">尚未簽名</span>';
+    }
+
+    setText("p_createdAt", displayDateTime(data.createdAt) || "__________");
+    document.title = data.companyName ? ("租車簽認單｜"+data.companyName) : "租車簽認單程式";
+  }
+
+  // ---------- Signature pad ----------
+  var canvas = document.getElementById("sigCanvas");
+  var ctx = canvas.getContext("2d");
+  var placeholder = document.getElementById("sigPlaceholder");
+  var drawing = false, last = null;
+  var ratio = Math.max(1, Math.floor(window.devicePixelRatio || 1));
+  var isEmpty = true;
+
+  function resizeCanvas(preserve){
+    var cssW = canvas.parentElement.clientWidth;
+    var cssH = 140;
+    var prevData = preserve ? data.signatureDataUrl : "";
+    canvas.width = Math.floor(cssW * ratio);
+    canvas.height = Math.floor(cssH * ratio);
+    canvas.style.width = cssW + "px";
+    canvas.style.height = cssH + "px";
+    ctx.setTransform(ratio,0,0,ratio,0,0);
+    ctx.clearRect(0,0,cssW,cssH);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0,0,cssW,cssH);
+    ctx.strokeStyle = "rgba(0,0,0,0.18)";
+    ctx.lineWidth = 1;
+    ctx.setLineDash([6,6]);
+    ctx.beginPath();
+    ctx.moveTo(10, cssH-18);
+    ctx.lineTo(cssW-10, cssH-18);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    if (prevData){
+      loadSignatureIntoCanvas(prevData, true);
+    }
+  }
+
+  function loadSignatureIntoCanvas(dataUrl, skipResize){
+    var img = new Image();
+    img.onload = function(){
+      var cssW = canvas.clientWidth || canvas.parentElement.clientWidth;
+      var cssH = 140;
+      ctx.drawImage(img, 0, 0, cssW, cssH);
+      isEmpty = false;
+      placeholder.style.display = "none";
+    };
+    img.src = dataUrl;
+  }
+
+  function getPos(e){
+    var r = canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+
+  function emitSignature(){
+    data.signatureDataUrl = canvas.toDataURL("image/png");
+    renderPreview();
+    scheduleSave();
+  }
+
+  canvas.addEventListener("pointerdown", function(e){
+    drawing = true;
+    canvas.setPointerCapture(e.pointerId);
+    last = getPos(e);
+  });
+  canvas.addEventListener("pointermove", function(e){
+    if (!drawing) return;
+    var p = getPos(e);
+    if (!last){ last = p; return; }
+    ctx.strokeStyle = "#111";
+    ctx.lineWidth = 2.2;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(last.x, last.y);
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+    last = p;
+    if (isEmpty){ isEmpty = false; placeholder.style.display = "none"; }
+  });
+  function endStroke(){
+    if (!drawing) return;
+    drawing = false;
+    last = null;
+    emitSignature();
+  }
+  canvas.addEventListener("pointerup", endStroke);
+  canvas.addEventListener("pointercancel", endStroke);
+
+  document.getElementById("btnClearSig").addEventListener("click", function(){
+    data.signatureDataUrl = "";
+    isEmpty = true;
+    placeholder.style.display = "flex";
+    resizeCanvas(false);
+    renderPreview();
+    scheduleSave();
+  });
+
+  window.addEventListener("resize", function(){ resizeCanvas(true); });
+
+  // ---------- Clear all ----------
+  document.getElementById("btnClear").addEventListener("click", function(){
+    if (!window.confirm("確定要清空目前簽認單資料？")) return;
+    data = Object.assign({}, DEFAULT_DATA, { createdAt: nowLocalInputValue() });
+    applyDataToForm();
+    renderPreview();
+    isEmpty = true;
+    placeholder.style.display = "flex";
+    resizeCanvas(false);
+    scheduleSave();
+    toast("已清空資料");
+  });
+
+  // ---------- Export JSON ----------
+  document.getElementById("btnExportJson").addEventListener("click", function(){
+    var blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = "租車簽認單_" + (data.docNo || "未編號") + ".json";
+    a.click();
+    URL.revokeObjectURL(url);
+    toast("已匯出 JSON 檔");
+  });
+
+  // ---------- ensure signature ----------
+  function ensureSignature(){
+    if (data.signatureDataUrl) return true;
+    toast("簽名尚未完成，請先在簽名區簽名後再下載或產生 PDF", "error");
+    return false;
+  }
+
+  // ---------- Download standalone HTML ----------
+  document.getElementById("btnDownloadHtml").addEventListener("click", function(){
+    if (!ensureSignature()) return;
+    var node = document.getElementById("printSheet");
+    var html = '<!doctype html>\n<html lang="zh-Hant">\n<head>\n<meta charset="utf-8" />\n' +
+      '<meta name="viewport" content="width=device-width, initial-scale=1" />\n<title>租車簽認單</title>\n' +
+      '<style>\n' +
+      'body{margin:0;padding:16px;background:#fff;color:#000;font-family:"Noto Sans TC","Microsoft JhengHei",Arial,sans-serif;}\n' +
+      '.wrap{max-width:794px;margin:0 auto;border:3px solid #000;padding:22px;}\n' +
+      '.sheet-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;border-bottom:3px solid #000;padding-bottom:12px;}\n' +
+      '.sheet-title{font-size:28px;font-weight:900;} .sheet-sub{font-size:12px;margin-top:4px;}\n' +
+      '.sheet-meta{text-align:right;font-size:12px;line-height:1.7;min-width:170px;}\n' +
+      '.sec-title{font-weight:700;font-size:16px;border-top:2px solid #000;border-bottom:2px solid #000;padding:5px 0;margin:14px 0;}\n' +
+      '.docgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px 20px;margin-bottom:6px;}\n' +
+      '.docline{display:grid;grid-template-columns:92px 1fr;gap:8px;align-items:end;}\n' +
+      '.docline.wide{grid-column:1/-1;}\n' +
+      '.lbl{font-weight:600;font-size:12px;} .val{min-height:20px;border-bottom:1px solid rgba(0,0,0,.7);font-size:12px;white-space:pre-wrap;word-break:break-word;}\n' +
+      '.checkline{font-size:13px;margin-bottom:8px;} .checkmark{display:inline-flex;align-items:center;gap:6px;margin-right:16px;}\n' +
+      '.checkbox{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border:1px solid #000;font-size:11px;}\n' +
+      '.sig-box{margin-top:26px;} .sig-line{border-bottom:2px solid #000;height:108px;display:flex;align-items:flex-end;justify-content:center;}\n' +
+      '.sig-line img{max-height:100px;max-width:100%;object-fit:contain;}\n' +
+      '@media print{ @page{ size:A4; margin:10mm; } }\n' +
+      '</style>\n</head>\n<body>\n<div class="wrap">' + node.innerHTML + '</div>\n</body>\n</html>';
+    var blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = "租車簽認單_" + (data.docNo || "未編號") + ".html";
+    a.target = "_blank";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 1500);
+    toast("已下載簽認單 HTML");
+  });
+
+  // ---------- Canvas receipt rendering (for PNG/PDF) ----------
+  function loadImageAsync(src){
+    return new Promise(function(resolve, reject){
+      var img = new Image();
+      img.onload = function(){ resolve(img); };
+      img.onerror = reject;
+      img.src = src;
+    });
+  }
+
+  function drawWrappedText(ctx, text, x, y, maxWidth, lineHeight, maxLines){
+    maxLines = maxLines || 99;
+    var paragraphs = (text || "").split("\n");
+    var lineCount = 0, cy = y;
+    for (var p = 0; p < paragraphs.length; p++){
+      var paragraph = paragraphs[p];
+      var line = "";
+      for (var i = 0; i < paragraph.length; i++){
+        var ch = paragraph[i];
+        var testLine = line + ch;
+        if (ctx.measureText(testLine).width > maxWidth && line){
+          ctx.fillText(line, x, cy);
+          cy += lineHeight;
+          lineCount++;
+          line = ch;
+          if (lineCount >= maxLines) return cy;
+        } else {
+          line = testLine;
+        }
+      }
+      ctx.fillText(line || " ", x, cy);
+      cy += lineHeight;
+      lineCount++;
+      if (lineCount >= maxLines) return cy;
+    }
+    return cy;
+  }
+
+  function createReceiptCanvas(){
+    return new Promise(function(resolve, reject){
+      var canvas = document.createElement("canvas");
+      var W = 1240, H = 1754;
+      canvas.width = W; canvas.height = H;
+      var ctx = canvas.getContext("2d");
+      if (!ctx){ reject(new Error("canvas unavailable")); return; }
+
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(0,0,W,H);
+      ctx.strokeStyle = "#111111"; ctx.fillStyle = "#111111"; ctx.lineWidth = 4;
+
+      var M = 70;
+      var boxW = W - M*2;
+      var font = '"Noto Sans TC","Microsoft JhengHei",Arial,sans-serif';
+      var titleFont = '"Noto Serif TC","Noto Sans TC",serif';
+
+      function text(value, x, y, size, weight, family){
+        size = size || 24; weight = weight || "400"; family = family || font;
+        ctx.font = weight + " " + size + "px " + family;
+        ctx.fillStyle = "#111111";
+        ctx.fillText(value || "", x, y);
+      }
+      function section(label, y){
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(M+20, y-28); ctx.lineTo(W-M-20, y-28);
+        ctx.moveTo(M+20, y+18); ctx.lineTo(W-M-20, y+18);
+        ctx.stroke();
+        text(label, M+28, y+5, 25, "700", titleFont);
+        return y + 58;
+      }
+      function lineField(label, value, x, y, width){
+        text(label, x, y, 20, "700");
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x+130, y+6); ctx.lineTo(x+width, y+6);
+        ctx.stroke();
+        text(value || "", x+140, y, 20, "400");
+      }
+      function check(checked, label, x, y){
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x, y-22, 24, 24);
+        if (checked) text("✓", x+3, y-1, 24, "700");
+        text(label, x+34, y, 21, "600");
+      }
+
+      ctx.strokeRect(M, M, boxW, H - M*2);
+
+      text("租車簽認單", M+34, M+70, 48, "700", titleFont);
+      text("Rental / Chauffeur Service Confirmation", M+36, M+112, 20, "400");
+      text("單號：" + (data.docNo || "__________"), W-M-350, M+44, 21, "400");
+      text("公司：" + (data.companyName || "__________"), W-M-350, M+78, 21, "400");
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(M, M+135); ctx.lineTo(W-M, M+135); ctx.stroke();
+
+      var isAirport = data.serviceType === "接機" || data.serviceType === "送機";
+      var isCharter = data.serviceType === "包車";
+
+      var y = M + 195;
+      y = section("一、承租人 / 委託人資料", y);
+      lineField("姓名", data.customerName, M+34, y, 500);
+      lineField("公司/抬頭", data.customerCompany, M+590, y, 500);
+      y += 54;
+      lineField("電話", data.customerPhone, M+34, y, 500);
+      lineField("證件號碼", data.customerId, M+590, y, 500);
+
+      y += 78;
+      y = section("二、服務內容", y);
+      text("服務選項：", M+34, y, 22, "700");
+      check(data.serviceType === "接機", "接機", M+185, y);
+      check(data.serviceType === "送機", "送機", M+310, y);
+      check(data.serviceType === "包車", "包車", M+435, y);
+      y += 55;
+      lineField("用車時間", displayDateTime(data.tripDateTime), M+34, y, 500);
+      lineField("上車地點", data.pickupLocation, M+590, y, 500);
+      y += 54;
+      lineField("下車地點", data.dropoffLocation, M+34, y, 500);
+      lineField("車型", data.carModel, M+590, y, 500);
+      y += 54;
+      lineField("車牌", data.plateNo, M+34, y, 500);
+      lineField("司機", data.driverName, M+590, y, 500);
+      y += 54;
+      lineField("司機電話", data.driverPhone, M+34, y, 500);
+
+      y += 78;
+      if (isAirport){
+        y = section("三、航班資訊（" + data.serviceType + "）", y);
+        lineField("航班號", data.flightNo, M+34, y, 500);
+        lineField("航廈", data.terminal, M+590, y, 500);
+        y += 54;
+        lineField(data.serviceType === "接機" ? "抵達時間" : "起飛時間", displayDateTime(data.airportTime), M+34, y, 500);
+        y += 78;
+      } else if (isCharter){
+        y = section("三、包車資訊", y);
+        lineField("包車時數", data.charterHours, M+34, y, 500);
+        y += 54;
+        text("行程/路線", M+34, y, 20, "700");
+        ctx.lineWidth = 2;
+        ctx.strokeRect(M+34, y+16, boxW-68, 110);
+        ctx.font = "400 20px " + font;
+        drawWrappedText(ctx, data.itinerary, M+50, y+52, boxW-100, 28, 3);
+        y += 150;
+      }
+
+      var secLabel34 = (isAirport || isCharter) ? "四" : "三";
+      var secLabel45 = (isAirport || isCharter) ? "五" : "四";
+
+      y = section(secLabel34 + "、金額與付款", y);
+      text("付款方式：", M+34, y, 22, "700");
+      check(data.payMethod === "簽單", "簽單", M+185, y);
+      check(data.payMethod === "現金", "現金", M+310, y);
+      check(data.payMethod === "信用卡", "信用卡" + ((data.payMethod === "信用卡" && data.cardLast4) ? ("（末四碼：" + data.cardLast4 + "）") : ""), M+435, y);
+      y += 55;
+      lineField("金額", data.amount, M+34, y, 500);
+      lineField("訂金/預付", data.deposit, M+590, y, 500);
+
+      y += 78;
+      y = section(secLabel45 + "、備註", y);
+      text("備註", M+34, y, 20, "700");
+      ctx.strokeRect(M+34, y+16, boxW-68, 70);
+      ctx.font = "400 19px " + font;
+      drawWrappedText(ctx, data.notes, M+50, y+48, boxW-100, 26, 2);
+      y += 112;
+      y += 40;
+      text("客戶簽名", M+34, y, 22, "700");
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(M+34, y+150); ctx.lineTo(W-M-34, y+150); ctx.stroke();
+
+      function finish(){
+        text("開立時間：" + (displayDateTime(data.createdAt) || "__________"), M+34, H-M-34, 18, "400");
+        resolve(canvas);
+      }
+
+      if (data.signatureDataUrl){
+        loadImageAsync(data.signatureDataUrl).then(function(img){
+          ctx.drawImage(img, M+160, y+18, 560, 115);
+          finish();
+        }).catch(function(){
+          text("簽名載入失敗", M+160, y+90, 20, "400");
+          finish();
+        });
+      } else {
+        finish();
+      }
+    });
+  }
+
+  function downloadCanvasPng(canvas){
+    var filename = "租車簽認單_" + (data.docNo || "未編號") + ".png";
+    function saveDataUrl(url){
+      var a = document.createElement("a");
+      a.href = url; a.download = filename; a.target = "_blank";
+      document.body.appendChild(a); a.click(); a.remove();
+    }
+    if (canvas.toBlob){
+      canvas.toBlob(function(blob){
+        if (!blob){ saveDataUrl(canvas.toDataURL("image/png")); return; }
+        var url = URL.createObjectURL(blob);
+        saveDataUrl(url);
+        setTimeout(function(){ URL.revokeObjectURL(url); }, 1500);
+      }, "image/png");
+    } else {
+      saveDataUrl(canvas.toDataURL("image/png"));
+    }
+  }
+
+  document.getElementById("btnDownloadPng").addEventListener("click", function(){
+    var loading = toast("正在產生圖片…");
+    createReceiptCanvas().then(function(canvas){
+      downloadCanvasPng(canvas);
+      loading.remove();
+      toast("已產生 PNG 圖片");
+    }).catch(function(err){
+      console.error(err);
+      loading.remove();
+      toast("圖片產生失敗，請再試一次", "error");
+    });
+  });
+
+  document.getElementById("btnDownloadPdf").addEventListener("click", function(){
+    if (!ensureSignature()) return;
+    var loading = toast("正在產生 PDF…");
+    createReceiptCanvas().then(function(canvas){
+      try{
+        var img = canvas.toDataURL("image/png");
+        var jsPDFCtor = (window.jspdf && window.jspdf.jsPDF) ? window.jspdf.jsPDF : window.jsPDF;
+        var pdf = new jsPDFCtor({ orientation: "portrait", unit: "mm", format: "a4" });
+        pdf.addImage(img, "PNG", 0, 0, 210, 297, undefined, "FAST");
+        pdf.save("租車簽認單_" + (data.docNo || "未編號") + ".pdf");
+        loading.remove();
+        toast("已產生 PDF");
+      }catch(err){
+        console.error(err);
+        loading.remove();
+        toast("PDF 產生失敗，請改用瀏覽器列印功能", "error");
+        window.print();
+      }
+    }).catch(function(err){
+      console.error(err);
+      loading.remove();
+      toast("PDF 產生失敗，請再試一次", "error");
+    });
+  });
+
+  // ---------- init ----------
+  applyDataToForm();
+  resizeCanvas(false);
+  renderPreview();
+  loadSaved();
+
+})();
+</script>
+</body>
+</html>
